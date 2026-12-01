@@ -1,0 +1,68 @@
+# FuckQQLogin
+
+**不装 QQ，也能用 TIM 完成腾讯系游戏的「QQ 登录」。**
+
+腾讯游戏的 QQ 登录只认 `com.tencent.mobileqq`，装了 TIM 也判未安装、弹「去下载 QQ」。
+本模块在游戏进程里让 QQ「看起来已安装」，再把 QQ OpenSDK 的 SSO 请求改道到 TIM。
+
+---
+
+## 用法（三步）
+
+1. 装 `FuckQQLogin-v1.1.apk`，在 LSPosed 里**启用模块**。
+2. **作用域**：模块已内置腾讯游戏列表，默认帮你勾好；没列的（或在别的手机上）自己手动勾选目标游戏。
+3. 强行停止游戏 → 重开 → 点「QQ 登录」，会直接拉起 TIM 授权。
+
+> 只需要 LSPosed（或 EdXposed）+ 已登录的 TIM。**QQ 可以彻底不装。**
+
+## 适配的 TIM 版本
+
+| TIM | versionCode | 状态 |
+| --- | --- | --- |
+| 4.1.0 | 4050 | ✅ 已按其 Manifest 逐项对齐（`AgentActivity` / `JumpActivity` / `:openSdk` 进程） |
+| 其它版本 | — | 模块只依赖**类名**，不依赖版本号，理论通用；未逐一实测 |
+
+游戏侧要求 QQ 版本时，模块统一伪装成 QQ **9.3.90（versionCode 17090）**——因为 TIM 的 versionCode 只有 4050，不伪装会被判「QQ 版本过低」。
+
+系统要求：Android 8.1+（LSPosed 自身的下限）。
+
+## 它到底改了什么
+
+- **包伪装**：hook `ApplicationPackageManager` 的 `getPackageInfo / getApplicationInfo / getActivityInfo / getPackageUid / getInstalledPackages / getInstalledApplications / resolveActivity / queryIntentActivities`。查 QQ 时返回 TIM 包信息的深拷贝，包名改回 `com.tencent.mobileqq`、版本号改成 QQ 的。
+- **意图改道**：hook `ContextImpl.startActivity / startActivityForResult / startService / bindService`、`Instrumentation.execStartActivity`、`PendingIntent.getActivity / getService`。指向 QQ 的 Intent 改指 `com.tencent.tim` 的同名组件；同名组件不存在时回退 `com.tencent.open.agent.AgentActivity` → `com.tencent.mobileqq.activity.JumpActivity`，并校验 `exported`。
+- 不注入 QQ / TIM 自身，不碰系统应用。
+
+## 不生效怎么查
+
+LSPosed → 日志 → 搜索 `TIMQQLogin`：
+
+```
+inject -> <游戏包名> (…)            ← 注入成功
+TIM installed = true               ← 找到 TIM
+TIM entry com.tencent.open.agent.AgentActivity exported=true   ← 授权入口在
+execStartActivity -> ComponentName{com.tencent.tim/…}          ← 成功改道
+```
+
+- 日志里没有 `inject`：作用域没勾这个游戏。
+- 有 `inject` 但没有 `TIM installed = true`：TIM 没装或没登录。
+- 有 `TIM has no activity for …`：该游戏用了 TIM 里没有的类，把类名贴进 issue。
+
+## 已知限制
+
+- 登录方式由**服务端**下发的游戏，客户端改道能让按钮和拉起走通，服务端是否放行看具体游戏。
+- 极少数 SDK 会比对 QQ 的**签名摘要**（模块给的是 TIM 的签名），这类需要先把期望值查出来。
+- 纯网页（H5）完成登录的游戏无效。
+
+## 自己编译
+
+不需要 Android Studio：`javac + d8 + aapt2 + apksigner`。
+
+```bash
+ANDROID_JAR=/path/to/android.jar D8_JAR=/path/to/r8.jar ./build.sh
+```
+
+产出 `FuckQQLogin-v1.1.apk`。
+
+## 许可
+
+MIT

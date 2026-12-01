@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- LSPosed 建议作用域：启用模块时这些应用会被默认勾选 -->
+    <string-array name="xposedscope">
+        <!-- 王者荣耀 -->
+        <item>com.tencent.tmgp.sgame</item>
+        <!-- 和平精英 -->
+        <item>com.tencent.tmgp.pubgmhd</item>
+        <!-- 穿越火线：枪战王者 -->
+        <item>com.tencent.KiHan</item>
+        <!-- QQ 飞车 -->
+        <item>com.tencent.tmgp.speedmobile</item>
+        <!-- 英雄联盟手游 -->
+        <item>com.tencent.lolm</item>
+        <!-- 三角洲行动 -->
+        <item>com.tencent.tmgp.dfm</item>
+        <!-- 金铲铲之战 -->
+        <item>com.tencent.jkchess</item>
+        <!-- 使命召唤手游 -->
+        <item>com.tencent.tmgp.cod</item>
+        <!-- 地下城与勇士：起源 -->
+        <item>com.tencent.tmgp.dnf</item>
+        <!-- 饥荒：新家园 -->
+        <item>com.tencent.dontstarve</item>
+    </string-array>
+</resources>

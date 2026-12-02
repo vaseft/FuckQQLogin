@@ -38,6 +38,8 @@ public final class MainHook implements IXposedHookLoadPackage {
             IntentBridge.install();
             SdkSpoof.install(lp.classLoader);
             IntentSpoof.install(lp.classLoader);
+            AssistHooks.install(lp.classLoader);
+            AuthProbe.install(lp.classLoader);
             ResultProbe.install();
             if (Log.DEBUG) {
                 IntentBridge.dumpTimOpenSdk();

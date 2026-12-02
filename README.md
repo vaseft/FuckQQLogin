@@ -9,7 +9,7 @@
 
 ## 用法（三步）
 
-1. 装 `FuckQQLogin-v1.4.apk`，在 LSPosed 里**启用模块**。
+1. 装 `FuckQQLogin-v1.5.apk`，在 LSPosed 里**启用模块**。
 2. **作用域**：模块已内置腾讯游戏列表，默认帮你勾好；没列的（或在别的手机上）自己手动勾选目标游戏。
 3. 强行停止游戏 → 重开 → 点「QQ 登录」，会直接拉起 TIM 授权。
 
@@ -51,6 +51,25 @@ PackageManager 伪装就失效了——这正是加 SDK 层的原因。
 - **包伪装**：hook `ApplicationPackageManager` 的 `getPackageInfo / getApplicationInfo / getActivityInfo / getPackageUid / getInstalledPackages / getInstalledApplications / resolveActivity / queryIntentActivities`。查 QQ 时返回 TIM 包信息的深拷贝，包名改回 `com.tencent.mobileqq`、版本号改成 QQ 的。
 - **意图改道**：hook `ContextImpl.startActivity / startActivityForResult / startService / bindService`、`Instrumentation.execStartActivity`、`PendingIntent.getActivity / getService`。指向 QQ 的 Intent 改指 `com.tencent.tim` 的同名组件；同名组件不存在时回退 `com.tencent.open.agent.AgentActivity` → `com.tencent.mobileqq.activity.JumpActivity`，并校验 `exported`。
 - 不注入 QQ / TIM 自身，不碰系统应用。
+
+## v1.5：堵住两条真正的死路
+
+实测日志显示 `getAgentActivityIntent` 一次都没被调用，说明 SSO 在更早的地方就被跳过了。两条路都堵上：
+
+**1. 服务端开关 `C_LoginWeb`**
+`AuthAgent.doLogin` 里：
+```java
+boolean z4 = OpenConfig.getInstance(activity, appId).getBoolean("C_LoginWeb");
+if (!z3 && !z4 && a(...)) { ...SSO... }
+```
+`C_LoginWeb=true` 时**根本不尝试 SSO**，直接弹网页授权 → 表现就是「QQ 渠道登录失败」。v1.5 强制它返回 false。
+
+**2. 发起入口 `startAssitActivity` 家族**
+SSO 的真正发起是 `BaseApi.startAssitActivity()`，它把 QQ 的 Intent 包进游戏自己的 `AssistActivity` 再转发。
+v1.5 直接钩这两个方法（`startAssitActivity` / `startAssistActivity` 全部重载），在参数上换成 TIM。
+
+**3. 分支探针**：`Tencent.login` / `AuthAgent.doLogin` / `AuthDialog` / `getAgentActivityIntent` 全部留痕，
+日志里能直接看到它走的是 SSO 还是网页。
 
 ## v1.4：直接改 OpenSDK 的 SSO 目标
 

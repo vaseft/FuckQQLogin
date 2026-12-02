@@ -89,11 +89,14 @@ final class IntentBridge {
                         Object a = p.args[i];
                         if (!(a instanceof Intent)) continue;
                         Intent src = (Intent) a;
-                        if (traced < 40) {
+                        if (traced < 200) {
                             traced++;
                             Log.i("TRACE " + name + " | " + Dump.one(src));
                         }
-                        if (!targetsQQ(src)) return;
+                        if (!targetsQQ(src)) {
+                            if (looksQQ(src)) Log.row("SKIP " + name + " | " + Dump.one(src));
+                            return;
+                        }
                         // 换成副本，避免污染调用方后续对同一个 Intent 的判断
                         Intent work = new Intent(src);
                         if (redirect(work, kind)) {
@@ -119,6 +122,19 @@ final class IntentBridge {
         if (cn != null && MainHook.QQ.equals(cn.getPackageName())) return true;
         if (MainHook.QQ.equals(it.getPackage())) return true;
         return FORCE_TIM && isQQScheme(it);
+    }
+
+    /** 看着像 QQ 相关但其实没命中改写条件——用来抓漏网路径。 */
+    private static boolean looksQQ(Intent it) {
+        try {
+            ComponentName cn = it.getComponent();
+            String blob = (cn == null ? "" : cn.flattenToString())
+                    + ' ' + it.getAction() + ' ' + it.getPackage();
+            String low = blob.toLowerCase();
+            return low.contains("qq") || low.contains("tencent");
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static boolean isQQScheme(Intent it) {

@@ -63,7 +63,41 @@ final class SdkSpoof {
         }
         for (String[] pair : APP_INSTALLED) ok += hookAppInstalled(cl, pair[0], pair[1]);
         for (String[] pair : VERSION) ok += hookVersion(cl, pair[0], pair[1]);
+        ok += hookWebLoginFlag(cl);
         Log.i("sdk spoof hooks = " + ok);
+    }
+
+    /**
+     * OpenConfig 里有个服务端开关 C_LoginWeb：为 true 时 AuthAgent 直接跳过 SSO 走网页登录，
+     * 表现就是「QQ 渠道登录失败」且完全没有启动 QQ 的痕迹。这里强制它 false。
+     */
+    private static int hookWebLoginFlag(ClassLoader cl) {
+        try {
+            Class<?> c = Class.forName("com.tencent.open.utils.OpenConfig", false, cl);
+            XposedBridge.hookAllMethods(c, "getBoolean", new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam p) {
+                    String key = firstString(p.args);
+                    if (!"C_LoginWeb".equals(key)) return;
+                    Object r = p.getResult();
+                    if (Boolean.TRUE.equals(r)) {
+                        p.setResult(Boolean.FALSE);
+                        Log.i("force C_LoginWeb=false (走 SSO)");
+                    }
+                }
+            });
+            return 1;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private static String firstString(Object[] args) {
+        if (args == null) return null;
+        for (Object a : args) {
+            if (a instanceof String) return (String) a;
+        }
+        return null;
     }
 
     private static int hookBool(ClassLoader cl, String cls, final String method) {
@@ -79,7 +113,10 @@ final class SdkSpoof {
                     }
                     if (p.getResult() instanceof Boolean && (Boolean) p.getResult()) return;
                     p.setResult(Boolean.TRUE);
-                    if (hits++ < 20) Log.i("spoof " + method + " -> true");
+                    if (hits++ < 20) {
+                        Log.i("spoof " + method + " -> true");
+                        if ("isAgentActivityExist".equals(method) && hits < 6) Log.row("CALLER " + caller());
+                    }
                 }
             });
             return 1;
@@ -126,6 +163,19 @@ final class SdkSpoof {
             return 1;
         } catch (Throwable t) {
             return 0;
+        }
+    }
+
+    private static String caller() {
+        try {
+            StackTraceElement[] st = new Throwable().getStackTrace();
+            StringBuilder sb = new StringBuilder();
+            for (int i = 2; i < Math.min(st.length, 7); i++) {
+                sb.append(st[i].getClassName()).append('#').append(st[i].getMethodName()).append(" < ");
+            }
+            return sb.toString();
+        } catch (Throwable t) {
+            return "?";
         }
     }
 

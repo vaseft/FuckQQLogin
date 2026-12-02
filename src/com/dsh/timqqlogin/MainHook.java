@@ -33,7 +33,11 @@ public final class MainHook implements IXposedHookLoadPackage {
             Log.i("inject -> " + pkg + " (" + lp.processName + ")");
             PkgSpoof.install();
             IntentBridge.install();
-            if (Log.DEBUG) IntentBridge.dumpTimOpenSdk();
+            SdkSpoof.install(lp.classLoader);
+            if (Log.DEBUG) {
+                IntentBridge.dumpTimOpenSdk();
+                SdkSpoof.dumpCandidates(lp.classLoader);
+            }
         } catch (Throwable t) {
             Log.e(t);
         }

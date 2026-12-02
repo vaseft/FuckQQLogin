@@ -9,11 +9,31 @@
 
 ## 用法（三步）
 
-1. 装 `FuckQQLogin-v1.1.apk`，在 LSPosed 里**启用模块**。
+1. 装 `FuckQQLogin-v1.2.apk`，在 LSPosed 里**启用模块**。
 2. **作用域**：模块已内置腾讯游戏列表，默认帮你勾好；没列的（或在别的手机上）自己手动勾选目标游戏。
 3. 强行停止游戏 → 重开 → 点「QQ 登录」，会直接拉起 TIM 授权。
 
 > 只需要 LSPosed（或 EdXposed）+ 已登录的 TIM。**QQ 可以彻底不装。**
+
+## v1.2：新增 SDK 层兜底（修「识别不到 QQ」）
+
+有些游戏（典型是 MSDK 系，如《饥困荒野》`com.tencent.dontstarve`）光靠 PackageManager 伪装不够，
+SDK 自己还有一串旁路判断。v1.2 直接把这些结论钉成 true：
+
+| 判定点 | 处理 |
+| --- | --- |
+| `com.tencent.open.utils.SystemUtils.isQQInstalled` | → true |
+| `…SystemUtils.isAgentActivityExist / isTargetActivityExist` | → true |
+| `…SystemUtils.compareQQVersion` | → true |
+| `…SystemUtils.isQQBranchInstalled` | → true |
+| `com.tencent.tauth.Tencent.isQQInstalled / isSupportSSOLogin / checkActivityAvailable` | → true |
+| `com.tencent.mobileqq.openpay.api.a.isMobileQQInstalled` | → true |
+| MSDK `isAppInstalled(String)`（MSDKDeviceInfo / MSDKTools / CommonTools / JsProcessor / DeviceUtil） | 参数是 QQ/TIM 包名时 → true |
+| `getAppVersionName / queryQQAppVersion` | 问 QQ 就答 `9.3.90`（17090） |
+
+这些 hook 按「类名 + 方法名」挂，类不存在就静默跳过，不影响别的游戏。
+注意 OpenSDK 内部有 PackageInfo 缓存（`clearPackageInfoCache`），缓存里存了「未安装」时
+PackageManager 伪装就失效了——这正是加 SDK 层的原因。
 
 ## 适配的 TIM 版本
 
@@ -32,7 +52,20 @@
 - **意图改道**：hook `ContextImpl.startActivity / startActivityForResult / startService / bindService`、`Instrumentation.execStartActivity`、`PendingIntent.getActivity / getService`。指向 QQ 的 Intent 改指 `com.tencent.tim` 的同名组件；同名组件不存在时回退 `com.tencent.open.agent.AgentActivity` → `com.tencent.mobileqq.activity.JumpActivity`，并校验 `exported`。
 - 不注入 QQ / TIM 自身，不碰系统应用。
 
-## 不生效怎么查
+## 不生效怎么查（v1.2 新增关键字）
+
+```
+inject -> com.tencent.dontstarve (com.tencent.dontstarve)   ← 注入成功
+class present: com.tencent.open.utils.SystemUtils          ← 该游戏的 SDK 类在
+sdk spoof hooks = 16                                       ← SDK 层挂上了几个
+spoof isQQInstalled -> true                                ← 判定被钉成已安装
+```
+
+- 没有 `inject` → LSPosed 作用域没勾这个游戏
+- 有 `inject` 但没有 `sdk spoof hooks` → 模块装的是旧版（v1.0/v1.1），装 v1.2
+- 有 `spoof isQQInstalled -> true` 但还是进不去 → 是签名校验或服务端策略，需要看具体报错
+
+## 排障
 
 LSPosed → 日志 → 搜索 `TIMQQLogin`：
 

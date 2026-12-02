@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 B="$ROOT/build"
-APK_NAME="${APK_NAME:-FuckQQLogin-v1.3.apk}"
+APK_NAME="${APK_NAME:-FuckQQLogin-v1.4.apk}"
 
 pick() { for c in "$@"; do [ -n "${c:-}" ] && [ -e "$c" ] && { printf '%s' "$c"; return 0; }; done; return 1; }
 need() { command -v "$1" >/dev/null 2>&1 || { echo "缺少命令: $1" >&2; exit 1; }; }

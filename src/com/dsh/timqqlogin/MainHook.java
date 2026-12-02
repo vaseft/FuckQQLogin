@@ -16,6 +16,7 @@ public final class MainHook implements IXposedHookLoadPackage {
 
     static final String TAG = "TIMQQLogin";
 
+    static volatile String PKG;
     static final String QQ = "com.tencent.mobileqq";
     static final String TIM = "com.tencent.tim";
 
@@ -23,6 +24,7 @@ public final class MainHook implements IXposedHookLoadPackage {
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lp) {
         if (lp == null || lp.packageName == null) return;
         final String pkg = lp.packageName;
+        PKG = pkg;
 
         // 不碰 QQ / TIM 自己，也不碰系统与 zygote 之外的框架进程
         if (QQ.equals(pkg) || TIM.equals(pkg) || "com.dsh.timqqlogin".equals(pkg)) return;
@@ -35,6 +37,7 @@ public final class MainHook implements IXposedHookLoadPackage {
             PkgSpoof.install();
             IntentBridge.install();
             SdkSpoof.install(lp.classLoader);
+            IntentSpoof.install(lp.classLoader);
             ResultProbe.install();
             if (Log.DEBUG) {
                 IntentBridge.dumpTimOpenSdk();

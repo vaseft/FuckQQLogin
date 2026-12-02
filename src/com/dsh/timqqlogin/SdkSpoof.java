@@ -113,6 +113,7 @@ final class SdkSpoof {
                 protected void afterHookedMethod(MethodHookParam p) {
                     if (!asksForQQ(p.args)) return;
                     Object r = p.getResult();
+                    if (hits++ < 20) Log.i("spoof " + method + " -> " + FAKE_VERSION_NAME);
                     if (r instanceof String) {
                         p.setResult(FAKE_VERSION_NAME);
                     } else if (r instanceof Integer) {

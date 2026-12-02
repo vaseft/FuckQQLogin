@@ -8,8 +8,37 @@ import java.util.Properties;
 /** /sdcard/FuckQQLogin/config.properties，改完不用重启游戏（10 秒检查一次）。 */
 final class Config {
 
-    static final File DIR = new File("/sdcard/FuckQQLogin");
-    static final File FILE = new File(DIR, "config.properties");
+    /** 优先 sdcard 根；游戏是 scoped storage 写不了时退到它自己的外部目录。 */
+    private static volatile File dir;
+
+    static File dir() {
+        File d = dir;
+        if (d != null) return d;
+        File a = new File("/sdcard/FuckQQLogin");
+        try {
+            if (a.isDirectory() || a.mkdirs()) {
+                dir = a;
+                return a;
+            }
+        } catch (Throwable ignored) {
+        }
+        String pkg = MainHook.PKG;
+        if (pkg != null) {
+            File b = new File("/sdcard/Android/data/" + pkg + "/files/FuckQQLogin");
+            try {
+                if (b.isDirectory() || b.mkdirs()) {
+                    dir = b;
+                    return b;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return a;
+    }
+
+    static File file() {
+        return new File(dir(), "config.properties");
+    }
 
     /** 强制 SSO：关掉的话 OpenSDK 会退回网页登录，用于判断是不是 TIM 的协议接不上。 */
     static volatile boolean forceSso = true;
@@ -26,7 +55,6 @@ final class Config {
     private Config() {}
 
     static void load() {
-        if (!DIR.exists()) DIR.mkdirs();
         refresh(true);
     }
 
@@ -35,15 +63,16 @@ final class Config {
         if (!force && now - lastCheck < 10000L) return;
         lastCheck = now;
         try {
-            if (!FILE.exists()) {
+            File f = file();
+            if (!f.exists()) {
                 if (force) writeDefault();
                 return;
             }
-            long m = FILE.lastModified();
+            long m = f.lastModified();
             if (!force && m == loadedMtime) return;
             loadedMtime = m;
             Properties p = new Properties();
-            FileInputStream in = new FileInputStream(FILE);
+            FileInputStream in = new FileInputStream(f);
             try {
                 p.load(in);
             } finally {
@@ -70,7 +99,7 @@ final class Config {
             p.setProperty("force_sso", "true");
             p.setProperty("file_log", "true");
             p.setProperty("hide_qq", "false");
-            FileOutputStream out = new FileOutputStream(FILE);
+            FileOutputStream out = new FileOutputStream(file());
             try {
                 p.store(out, "force_sso=true 强制走 TIM 授权；改了发现登录失败，可设 false 让 OpenSDK 退回网页登录\n"
                         + "file_log=true 把授权回执写到 /sdcard/FuckQQLogin/sso.log\n"
@@ -78,7 +107,7 @@ final class Config {
             } finally {
                 out.close();
             }
-            loadedMtime = FILE.lastModified();
+            loadedMtime = file().lastModified();
         } catch (Throwable t) {
             Log.e(t);
         }

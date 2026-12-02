@@ -1,5 +1,6 @@
 package com.dsh.timqqlogin;
 
+import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
@@ -41,6 +42,7 @@ final class IntentBridge {
     private static final Map<String, ComponentName> CACHE = new HashMap<>();
     private static Boolean timInstalled;
     private static int logged;
+    private static int traced;
 
     private IntentBridge() {}
 
@@ -54,6 +56,9 @@ final class IntentBridge {
             hookIntent(ctx, "bindService", K_SERVICE);
             hookIntent(ctx, "sendBroadcast", K_BROADCAST);
             hookIntent(ctx, "sendOrderedBroadcast", K_BROADCAST);
+            // Activity 直接调的 public 入口，补上更保险
+            hookIntent(Activity.class, "startActivity", K_ACTIVITY);
+            hookIntent(Activity.class, "startActivityForResult", K_ACTIVITY);
         } catch (Throwable t) {
             Log.e(t);
         }
@@ -84,6 +89,10 @@ final class IntentBridge {
                         Object a = p.args[i];
                         if (!(a instanceof Intent)) continue;
                         Intent src = (Intent) a;
+                        if (traced < 40) {
+                            traced++;
+                            Log.i("TRACE " + name + " | " + Dump.one(src));
+                        }
                         if (!targetsQQ(src)) return;
                         // 换成副本，避免污染调用方后续对同一个 Intent 的判断
                         Intent work = new Intent(src);
@@ -217,7 +226,7 @@ final class IntentBridge {
         return true;
     }
 
-    private static boolean exportedActivity(ComponentName cn) {
+    static boolean exportedActivity(ComponentName cn) {
         PackageManager pm = Sys.pm();
         if (pm == null) return false;
         try {

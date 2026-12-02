@@ -9,7 +9,7 @@
 
 ## 用法（三步）
 
-1. 装 `FuckQQLogin-v1.3.apk`，在 LSPosed 里**启用模块**。
+1. 装 `FuckQQLogin-v1.4.apk`，在 LSPosed 里**启用模块**。
 2. **作用域**：模块已内置腾讯游戏列表，默认帮你勾好；没列的（或在别的手机上）自己手动勾选目标游戏。
 3. 强行停止游戏 → 重开 → 点「QQ 登录」，会直接拉起 TIM 授权。
 
@@ -52,11 +52,26 @@ PackageManager 伪装就失效了——这正是加 SDK 层的原因。
 - **意图改道**：hook `ContextImpl.startActivity / startActivityForResult / startService / bindService`、`Instrumentation.execStartActivity`、`PendingIntent.getActivity / getService`。指向 QQ 的 Intent 改指 `com.tencent.tim` 的同名组件；同名组件不存在时回退 `com.tencent.open.agent.AgentActivity` → `com.tencent.mobileqq.activity.JumpActivity`，并校验 `exported`。
 - 不注入 QQ / TIM 自身，不碰系统应用。
 
+## v1.4：直接改 OpenSDK 的 SSO 目标
+
+查出 QOpenSDK 不是直接发 QQ 的 Intent，而是先包进游戏自己的 `AssistActivity` 再转发：
+
+```
+BaseApi.startAssitActivity() → AssistActivity(游戏) → 转发 QQ AgentActivity
+```
+
+拦"发出"那一步容易漏（v1.0~v1.3 就是这么漏的）。v1.4 改成在 SDK 拼目标组件的地方动手：
+
+- hook `BaseApi.getAgentActivityIntent()` / `getTargetActivityIntent()`，把返回的 QQ 组件直接换成 TIM
+- 同时补 `Activity.startActivity / startActivityForResult` 两个入口的钩子
+- 每个进程前 40 次 Activity 启动都打 `TRACE`（含 action/component/extras 摘要），用来定位漏网的启动路径
+- 日志同时写 LSPosed logcat 和文件；sdcard 根目录不可写时自动退到游戏自己的外部目录
+
 ## v1.3：QQ 渠道登录失败怎么定因
 
 「检测到 QQ 已安装」之后仍可能卡在 SSO 授权，v1.3 把过程记成文件：
 
-`/sdcard/FuckQQLogin/sso.log`
+`/sdcard/FuckQQLogin/sso.log`（写不进去时会退到 `/sdcard/Android/data/<游戏包名>/files/FuckQQLogin/sso.log`）
 
 ```
 REQ  startActivity | act=… cmp=com.tencent.mobileqq/com.tencent.open.agent.AgentActivity … extras{…}

@@ -46,8 +46,9 @@ final class Log {
         file("[err] " + t);
     }
 
-    /** 只写文件，不进 logcat——授权回执可能很长。 */
+    /** 关键事件：两边都写。文件写不进去时至少 logcat 里还有。 */
     static void row(String msg) {
+        XposedBridge.log(MainHook.TAG + " | " + msg);
         file(msg);
     }
 
@@ -55,10 +56,10 @@ final class Log {
         if (!Config.fileLog) return;
         synchronized (LOCK) {
             try {
-                if (!Config.DIR.exists()) Config.DIR.mkdirs();
-                File f = new File(Config.DIR, "sso.log");
+                File d = Config.dir();
+                File f = new File(d, "sso.log");
                 if (f.length() > FILE_MAX) {
-                    File old = new File(Config.DIR, "sso.log.1");
+                    File old = new File(d, "sso.log.1");
                     if (old.exists()) old.delete();
                     f.renameTo(old);
                 }

@@ -95,6 +95,10 @@ final class PkgSpoof {
     private static void onPackageInfo(XC_MethodHook.MethodHookParam p) {
         Sys.remember(p.thisObject);
         if (!asksForQQ(p)) return;
+        if (Config.hideQq) {
+            p.setResult(null);
+            return;
+        }
         PackageInfo tim = (PackageInfo) invokeForTim(p);
         if (tim == null) return;
         PackageInfo fake = clonePkg(tim);
@@ -113,6 +117,10 @@ final class PkgSpoof {
     private static void onApplicationInfo(XC_MethodHook.MethodHookParam p) {
         Sys.remember(p.thisObject);
         if (!asksForQQ(p)) return;
+        if (Config.hideQq) {
+            p.setResult(null);
+            return;
+        }
         Object tim = invokeForTim(p);
         if (!(tim instanceof ApplicationInfo)) return;
         ApplicationInfo fake = cloneApp((ApplicationInfo) tim);

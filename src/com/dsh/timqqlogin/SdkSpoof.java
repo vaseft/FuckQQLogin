@@ -23,7 +23,7 @@ final class SdkSpoof {
             {"com.tencent.open.utils.SystemUtils", "compareQQVersion"},
             {"com.tencent.open.utils.SystemUtils", "isQQBranchInstalled"},
             {"com.tencent.tauth.Tencent", "isQQInstalled"},
-            {"com.tencent.tauth.Tencent", "isSupportSSOLogin"},
+            {"com.tencent.tauth.Tencent", "isSupportSSOLogin", "sso"},
             {"com.tencent.tauth.Tencent", "checkActivityAvailable"},
             {"com.tencent.mobileqq.openpay.api.a", "isMobileQQInstalled"},
             {"com.tencent.mobileqq.openpay.api.a", "isMobileQQSupportApi"},
@@ -57,7 +57,10 @@ final class SdkSpoof {
         if (installed) return;
         installed = true;
         int ok = 0;
-        for (String[] pair : BOOL_TRUE) ok += hookBool(cl, pair[0], pair[1]);
+        for (String[] pair : BOOL_TRUE) {
+            if (pair.length > 2 && "sso".equals(pair[2]) && !Config.forceSso) continue;
+            ok += hookBool(cl, pair[0], pair[1]);
+        }
         for (String[] pair : APP_INSTALLED) ok += hookAppInstalled(cl, pair[0], pair[1]);
         for (String[] pair : VERSION) ok += hookVersion(cl, pair[0], pair[1]);
         Log.i("sdk spoof hooks = " + ok);
@@ -69,6 +72,11 @@ final class SdkSpoof {
             XposedBridge.hookAllMethods(c, method, new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
+                    Config.refresh(false);
+                    if (Config.hideQq && "isQQInstalled".equals(method)) {
+                        p.setResult(Boolean.FALSE);
+                        return;
+                    }
                     if (p.getResult() instanceof Boolean && (Boolean) p.getResult()) return;
                     p.setResult(Boolean.TRUE);
                     if (hits++ < 20) Log.i("spoof " + method + " -> true");

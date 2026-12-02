@@ -9,7 +9,7 @@
 
 ## 用法（三步）
 
-1. 装 `FuckQQLogin-v1.2.apk`，在 LSPosed 里**启用模块**。
+1. 装 `FuckQQLogin-v1.3.apk`，在 LSPosed 里**启用模块**。
 2. **作用域**：模块已内置腾讯游戏列表，默认帮你勾好；没列的（或在别的手机上）自己手动勾选目标游戏。
 3. 强行停止游戏 → 重开 → 点「QQ 登录」，会直接拉起 TIM 授权。
 
@@ -51,6 +51,30 @@ PackageManager 伪装就失效了——这正是加 SDK 层的原因。
 - **包伪装**：hook `ApplicationPackageManager` 的 `getPackageInfo / getApplicationInfo / getActivityInfo / getPackageUid / getInstalledPackages / getInstalledApplications / resolveActivity / queryIntentActivities`。查 QQ 时返回 TIM 包信息的深拷贝，包名改回 `com.tencent.mobileqq`、版本号改成 QQ 的。
 - **意图改道**：hook `ContextImpl.startActivity / startActivityForResult / startService / bindService`、`Instrumentation.execStartActivity`、`PendingIntent.getActivity / getService`。指向 QQ 的 Intent 改指 `com.tencent.tim` 的同名组件；同名组件不存在时回退 `com.tencent.open.agent.AgentActivity` → `com.tencent.mobileqq.activity.JumpActivity`，并校验 `exported`。
 - 不注入 QQ / TIM 自身，不碰系统应用。
+
+## v1.3：QQ 渠道登录失败怎么定因
+
+「检测到 QQ 已安装」之后仍可能卡在 SSO 授权，v1.3 把过程记成文件：
+
+`/sdcard/FuckQQLogin/sso.log`
+
+```
+REQ  startActivity | act=… cmp=com.tencent.mobileqq/com.tencent.open.agent.AgentActivity … extras{…}
+AAR  MainActivity req=10100 res=0 | act=… extras{key_response={"ret":100044,"msg":"…"}}
+```
+
+- `REQ` 是发出去的授权请求（改道前）
+- `AAR` 是回来的回执，`key_response` 里就是 `ret` / `msg`，失败原因看这两个字段
+- 没有 `AAR` → 请求根本没回来（TIM 没响应 / 进程被杀 / 改道失败）
+- 有 `AAR` 且 `ret != 0` → TIM 明确拒绝，`msg` 会写清楚（未授权 appid、用户取消、协议太旧等）
+
+配置 `/sdcard/FuckQQLogin/config.properties`：
+
+```properties
+force_sso=true    # false = 不再强制 SSO（让 OpenSDK 自己判断）
+file_log=true     # 关掉就不写 sso.log
+hide_qq=false     # true = 彻底隐藏 QQ，OpenSDK 退回网页登录（TIM SSO 实在不通时的兜底）
+```
 
 ## 不生效怎么查（v1.2 新增关键字）
 

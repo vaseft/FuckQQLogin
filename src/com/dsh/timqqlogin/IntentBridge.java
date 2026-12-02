@@ -27,6 +27,8 @@ final class IntentBridge {
     private static final int K_ACTIVITY = 0;
     /** Service 意图：只接受 TIM 里真实存在且 exported 的同名 Service，不兜底。 */
     private static final int K_SERVICE = 1;
+    /** 广播：只有显式指向 QQ 且 TIM 里有同名 receiver 时才改道。 */
+    private static final int K_BROADCAST = 2;
 
     /** 就算装了 QQ 也强制走 TIM。 */
     private static final boolean FORCE_TIM = true;
@@ -38,6 +40,7 @@ final class IntentBridge {
 
     private static final Map<String, ComponentName> CACHE = new HashMap<>();
     private static Boolean timInstalled;
+    private static int logged;
 
     private IntentBridge() {}
 
@@ -49,6 +52,8 @@ final class IntentBridge {
             hookIntent(ctx, "startService", K_SERVICE);
             hookIntent(ctx, "startForegroundService", K_SERVICE);
             hookIntent(ctx, "bindService", K_SERVICE);
+            hookIntent(ctx, "sendBroadcast", K_BROADCAST);
+            hookIntent(ctx, "sendOrderedBroadcast", K_BROADCAST);
         } catch (Throwable t) {
             Log.e(t);
         }
@@ -84,7 +89,10 @@ final class IntentBridge {
                         Intent work = new Intent(src);
                         if (redirect(work, kind)) {
                             p.args[i] = work;
-                            Log.i(name + " -> " + work.getComponent());
+                            if (logged++ < 10) {
+                                Log.row("REQ " + name + " | " + Dump.one(src));
+                                Log.i(name + " -> " + work.getComponent());
+                            }
                         }
                         return;
                     }
@@ -127,6 +135,7 @@ final class IntentBridge {
             }
             if (MainHook.QQ.equals(it.getPackage())) {
                 ComponentName mapped = pick(it, kind);
+                if (kind == K_BROADCAST && mapped == null) return false;
                 if (mapped != null) {
                     it.setComponent(mapped);
                     return true;
@@ -150,6 +159,10 @@ final class IntentBridge {
 
     /** QQ 的组件类名 -> TIM 的同名组件（Activity 才做登录入口兜底）。 */
     private static ComponentName map(String qqClass, int kind) {
+        if (kind == K_BROADCAST) {
+            ComponentName same = new ComponentName(MainHook.TIM, qqClass);
+            return exportedReceiver(same) ? same : null;
+        }
         String key = kind + ":" + qqClass;
         if (CACHE.containsKey(key)) return CACHE.get(key);
 
@@ -209,6 +222,17 @@ final class IntentBridge {
         if (pm == null) return false;
         try {
             ActivityInfo ai = pm.getActivityInfo(cn, 0);
+            return ai != null && ai.exported;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean exportedReceiver(ComponentName cn) {
+        PackageManager pm = Sys.pm();
+        if (pm == null) return false;
+        try {
+            android.content.pm.ActivityInfo ai = pm.getReceiverInfo(cn, 0);
             return ai != null && ai.exported;
         } catch (Throwable t) {
             return false;
